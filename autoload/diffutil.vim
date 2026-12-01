@@ -40,9 +40,29 @@ endfunction
 
 "let s:idxcnt = 1        " index count or shortest edit script
 
-if get(g:, 'BuiltinDiffFunc', 1) &&
-                      \(has('nvim') ? type(luaeval('vim.diff')) == v:t_func :
-                                    \exists('*diff') && has('patch-9.1.0099'))
+" Check whether the builtin diff function is really usable.
+" Some Vim builds (e.g. the macOS system Vim) include diff() and claim
+" patch-9.1.0099, but have no working internal diff engine.  In that case
+" diff() returns 0 instead of a List and map() below fails with E1250.
+function! s:UsableBuiltinDiff() abort
+  if !get(g:, 'BuiltinDiffFunc', 1)
+    return 0
+  elseif has('nvim')
+    return type(luaeval('vim.diff')) == v:t_func
+  elseif !exists('*diff') || !has('patch-9.1.0099')
+    return 0
+  endif
+  let dh = 0
+  try
+    silent! let dh = diff(['a'], ['b'], {'output': 'indices'})
+  catch
+    return 0
+  endtry
+  return type(dh) == v:t_list && !empty(dh) && type(dh[0]) == v:t_dict &&
+        \ has_key(dh[0], 'from_idx') && has_key(dh[0], 'to_count')
+endfunction
+
+if s:UsableBuiltinDiff()
 " ===========================
 " builtin diff function
 " ===========================
